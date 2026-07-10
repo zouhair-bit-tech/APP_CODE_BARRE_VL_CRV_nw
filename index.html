@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#1a1d24">
+<title>Parc Autochar</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-title">Parc Autochar</div>
+    <div class="brand-subtitle">Gestion des véhicules par code-barre — 4°ESMAT</div>
+  </div>
+  <div class="topbar-actions">
+    <button id="btn-recalc" class="btn btn-small">Recalculer codes-barres</button>
+    <button id="btn-import" class="btn">Importer CSV</button>
+    <button id="btn-add" class="btn btn-primary">+ Véhicule</button>
+  </div>
+</header>
+
+<section class="kpi-row">
+  <div class="kpi-card">
+    <div class="kpi-value" id="kpi-total">0</div>
+    <div class="kpi-title">Véhicules enregistrés</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-value" id="kpi-unites">0</div>
+    <div class="kpi-title">Unités détentrices</div>
+  </div>
+</section>
+
+<nav class="tabs">
+  <button class="tab-btn active" data-tab="scan">🔍 Scanner</button>
+  <button class="tab-btn" data-tab="list">📋 Liste</button>
+</nav>
+
+<!-- TAB: SCAN -->
+<section id="tab-scan" class="tab-panel active">
+  <div class="scan-wrap">
+    <p class="scan-instr">Scannez avec la caméra, une douchette, ou saisissez le code puis validez</p>
+
+    <div class="scan-controls">
+      <input id="scan-input" type="text" placeholder="Code-barre…" autocomplete="off" autofocus>
+      <button id="btn-camera-toggle" class="btn">📷 Caméra</button>
+    </div>
+
+    <div id="camera-wrap" class="camera-wrap hidden">
+      <div id="qr-reader"></div>
+      <button id="btn-camera-close" class="btn btn-small">Fermer la caméra</button>
+    </div>
+
+    <div id="scan-result" class="scan-result hidden">
+      <div class="result-title" id="result-title"></div>
+      <div class="result-grid" id="result-grid"></div>
+      <div class="result-actions">
+        <button id="btn-scan-edit" class="btn">Modifier</button>
+        <button id="btn-scan-label" class="btn">Étiquette</button>
+      </div>
+    </div>
+
+    <div id="scan-not-found" class="scan-not-found hidden"></div>
+  </div>
+</section>
+
+<!-- TAB: LIST -->
+<section id="tab-list" class="tab-panel">
+  <div class="list-toolbar">
+    <input id="search-input" type="text" placeholder="Rechercher (désignation, immatriculation, unité, code…)">
+    <button id="btn-labels-selected" class="btn">Étiquettes sélection</button>
+    <button id="btn-delete-selected" class="btn btn-danger">Supprimer sélection</button>
+  </div>
+  <div class="table-wrap">
+    <table id="vehicle-table">
+      <thead>
+        <tr>
+          <th class="col-check"><input type="checkbox" id="check-all"></th>
+          <th>Code-barre</th>
+          <th>Désignation</th>
+          <th>Type</th>
+          <th>Immatriculation</th>
+          <th>Unité détentrice</th>
+          <th>Date d'entrée</th>
+          <th>N° C7</th>
+        </tr>
+      </thead>
+      <tbody id="table-body"></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- MODAL: ADD/EDIT VEHICLE -->
+<div id="modal-vehicle" class="modal hidden">
+  <div class="modal-box">
+    <h3 id="modal-vehicle-title">Ajouter un véhicule</h3>
+    <div class="form-grid">
+      <label>Immatriculation *<input id="f-immatriculation" type="text"></label>
+      <label>Code-barre (EAN-13, généré automatiquement)
+        <input id="f-code_barre" type="text" readonly>
+      </label>
+      <div class="field-hint">Calculé à partir des chiffres de l'immatriculation. Non modifiable.</div>
+      <label>Désignation<input id="f-designation" type="text"></label>
+      <label>Type<input id="f-type" type="text"></label>
+      <label>Unité détentrice<input id="f-unite_detentrice" type="text"></label>
+      <label>Date d'entrée<input id="f-date_entree" type="text" placeholder="JJ/MM/AAAA"></label>
+      <label>N° C7<input id="f-num_c7" type="text"></label>
+    </div>
+    <div class="modal-actions">
+      <button id="btn-vehicle-cancel" class="btn">Annuler</button>
+      <button id="btn-vehicle-save" class="btn btn-primary">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: IMPORT CSV -->
+<div id="modal-import" class="modal hidden">
+  <div class="modal-box modal-wide">
+    <h3>Importer un fichier CSV</h3>
+    <input type="file" id="csv-file-input" accept=".csv,text/csv">
+    <p class="hint">Le code-barre (EAN-13) est calculé automatiquement à partir de l'immatriculation — inutile de l'avoir dans votre fichier.</p>
+    <div id="import-mapping" class="import-mapping hidden">
+      <p>Faites correspondre les colonnes :</p>
+
+      <div id="mapping-rows" class="mapping-rows"></div>
+      <p class="preview-label">Aperçu (5 premières lignes) :</p>
+      <div class="table-wrap table-wrap-small">
+        <table id="preview-table"><thead></thead><tbody></tbody></table>
+      </div>
+    </div>
+    <div id="import-status" class="import-status"></div>
+    <div class="modal-actions">
+      <button id="btn-import-cancel" class="btn">Annuler</button>
+      <button id="btn-import-confirm" class="btn btn-primary" disabled>Importer</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: LABEL PRINT -->
+<div id="modal-labels" class="modal hidden">
+  <div class="modal-box modal-wide">
+    <h3>Étiquettes code-barre</h3>
+    <p class="hint">Ceci ouvre l'aperçu d'impression du navigateur — choisissez "Enregistrer en PDF" ou imprimez directement.</p>
+    <div class="modal-actions">
+      <button id="btn-labels-cancel" class="btn">Annuler</button>
+      <button id="btn-labels-print" class="btn btn-primary">Générer et imprimer</button>
+    </div>
+  </div>
+</div>
+
+<!-- PRINT AREA (hidden on screen, shown only when printing) -->
+<div id="print-area" class="print-area"></div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="lib/papaparse.min.js"></script>
+<script src="lib/jsbarcode.min.js"></script>
+<script src="lib/html5-qrcode.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
